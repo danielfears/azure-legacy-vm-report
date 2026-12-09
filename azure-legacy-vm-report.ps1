@@ -1,17 +1,20 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  Native Windows PowerShell launcher for azure-legacy-vm-report.
+  PowerShell launcher for azure-legacy-vm-report (Windows, Linux, macOS and Azure Cloud Shell).
 .DESCRIPTION
-  Runs azure-legacy-vm-report with UTF-8 output enabled, or performs a device-code
-  Azure CLI login via `.\azure-legacy-vm-report.ps1 login [tenant-id]`.
+  Runs azure-legacy-vm-report directly from a checkout with UTF-8 output enabled,
+  or performs a device-code Azure CLI login via `./azure-legacy-vm-report.ps1 login [tenant-id]`.
 #>
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$inCloudShell = [bool]$env:ACC_CLOUD -or ($env:AZUREPS_HOST_ENVIRONMENT -like 'cloud-shell*')
 
 if ($args.Count -ge 1 -and $args[0] -eq 'login') {
     if ($args.Count -eq 1) {
-        Start-Process 'https://login.microsoft.com/device' -ErrorAction SilentlyContinue | Out-Null
+        if (-not $inCloudShell) {
+            Start-Process 'https://login.microsoft.com/device' -ErrorAction SilentlyContinue | Out-Null
+        }
         & az login --scope 'https://management.azure.com//.default' --use-device-code --allow-no-subscriptions
         exit $LASTEXITCODE
     }
@@ -20,9 +23,19 @@ if ($args.Count -ge 1 -and $args[0] -eq 'login') {
         [Console]::Error.WriteLine('usage: azure-legacy-vm-report.ps1 login [tenant-id-or-domain]')
         exit 2
     }
-    Start-Process 'https://login.microsoft.com/device' -ErrorAction SilentlyContinue | Out-Null
+    if (-not $inCloudShell) {
+        Start-Process 'https://login.microsoft.com/device' -ErrorAction SilentlyContinue | Out-Null
+    }
     & az login --tenant $tenant --scope 'https://management.azure.com//.default' --use-device-code --allow-no-subscriptions
     exit $LASTEXITCODE
+}
+
+$pythonCmd = if (Get-Command python -ErrorAction SilentlyContinue) {
+    'python'
+} elseif (Get-Command python3 -ErrorAction SilentlyContinue) {
+    'python3'
+} else {
+    'python'
 }
 
 $prevUtf8 = $env:PYTHONUTF8
@@ -32,7 +45,7 @@ try {
     $env:PYTHONUTF8 = '1'
     $env:PYTHONDONTWRITEBYTECODE = '1'
     $env:PYTHONPATH = if ($prevPythonPath) { "$here$([IO.Path]::PathSeparator)$prevPythonPath" } else { $here }
-    & python -m azure_legacy_vm_report @args
+    & $pythonCmd -m azure_legacy_vm_report @args
     exit $LASTEXITCODE
 } finally {
     $env:PYTHONUTF8 = $prevUtf8

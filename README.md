@@ -13,28 +13,70 @@ azure-legacy-vm-report
 
 ## Quick start
 
+### Option 1 — Azure Cloud Shell (no local setup or `az login` needed)
+
+Cloud Shell is already authenticated to your active portal tenant and prints the exact command to download the finished HTML report to your machine:
+
+**Cloud Shell (PowerShell):**
+
 ```powershell
-# Install once (puts `azure-legacy-vm-report` on your PATH)
-pip install -e .
+cd ~
+git clone https://github.com/danielfears/azure-legacy-vm-report.git
+cd ./azure-legacy-vm-report
+./azure-legacy-vm-report.ps1
+Export-File -Path (Get-ChildItem ~/azure-legacy-vm-reports/*.html | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+```
 
-# Scan your signed-in Azure CLI tenant -> writes & opens the interactive HTML report
+> **Note:** `cd ~` switches out of Cloud Shell's virtual `PS Azure:\>` drive onto your Linux home directory, and PowerShell requires the leading `./` to run a script from the current folder.
+
+**Cloud Shell (Bash):**
+
+```bash
+git clone https://github.com/danielfears/azure-legacy-vm-report.git
+cd azure-legacy-vm-report
+./azure-legacy-vm-report
+download "$(ls -t ~/azure-legacy-vm-reports/*.html | head -n 1)"
+```
+
+### Option 2 — Local machine (run directly from a checkout, no `pip` needed)
+
+Clone the repository and run the launcher for your shell (the `./` or `.\` prefix is required when running from the repo directory):
+
+```powershell
+# Windows PowerShell / PowerShell 7
+git clone https://github.com/danielfears/azure-legacy-vm-report.git
+cd .\azure-legacy-vm-report
 az login --use-device-code --allow-no-subscriptions
-azure-legacy-vm-report
-
-# Add extra output formats with simple flags
-azure-legacy-vm-report --csv              # HTML + CSV spreadsheets
-azure-legacy-vm-report --csv --json       # HTML + CSV + JSON
-azure-legacy-vm-report --all              # HTML + CSV + JSON + Markdown + terminal summary
-
-# Try it offline with synthetic data (no Azure login required)
-azure-legacy-vm-report --demo
+.\azure-legacy-vm-report.ps1
 ```
 
 ```sh
-# Or run directly from a checkout without installing:
-# Windows PowerShell:  .\azure-legacy-vm-report.ps1
-# Linux / macOS:       ./azure-legacy-vm-report
-# WSL -> Windows CLI:  ./azure-legacy-vm-report-windows
+# Linux / macOS
+git clone https://github.com/danielfears/azure-legacy-vm-report.git
+cd azure-legacy-vm-report
+az login --use-device-code --allow-no-subscriptions
+./azure-legacy-vm-report
+
+# WSL (uses your Windows Python & Azure CLI session)
+./azure-legacy-vm-report-windows
+```
+
+### Option 3 — Install as a global `azure-legacy-vm-report` command *(optional)*
+
+```powershell
+pip install -e .
+azure-legacy-vm-report
+```
+
+> **PATH note:** Non-admin / user-level `pip` installs place `azure-legacy-vm-report` into `~/.local/bin` (Linux/macOS/Cloud Shell) or `%APPDATA%\Python\Python3xx\Scripts` (Windows). If your shell reports `command not found` / `not recognized`—including in Azure Cloud Shell PowerShell, where `~/.local/bin` is not expanded in `$env:PATH`—either add that folder to `PATH` or run `./azure-legacy-vm-report.ps1` / `python3 -m azure_legacy_vm_report` directly.
+
+### Common flags
+
+```sh
+azure-legacy-vm-report --csv              # HTML + CSV spreadsheets
+azure-legacy-vm-report --csv --json       # HTML + CSV + JSON
+azure-legacy-vm-report --all              # HTML + CSV + JSON + Markdown + terminal summary
+azure-legacy-vm-report --demo             # Offline synthetic data (no Azure login required)
 ```
 
 ## Required Azure permissions (RBAC)

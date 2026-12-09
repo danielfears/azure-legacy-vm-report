@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -124,6 +125,27 @@ def write_files(directory: Path, stem: str, files: Sequence[OutputFile]) -> List
     return written
 
 
+def is_cloud_shell(env: Optional[Mapping[str, str]] = None) -> bool:
+    """True when running inside an Azure Cloud Shell container (Bash or PowerShell)."""
+    active_env = os.environ if env is None else env
+    if active_env.get("ACC_CLOUD"):
+        return True
+    host_env = str(active_env.get("AZUREPS_HOST_ENVIRONMENT") or "").strip().lower()
+    return host_env.startswith("cloud-shell")
+
+
+def cloud_shell_download_hint(path: Path) -> str:
+    """Return copy-pasteable Cloud Shell PowerShell and Bash commands to download *path*."""
+    target = str(path.resolve())
+    ps_quoted = "'" + target.replace("'", "''") + "'"
+    sh_quoted = shlex.quote(target)
+    return (
+        "Azure Cloud Shell detected \u2014 download the report to your machine:\n"
+        f"  PowerShell: Export-File -Path {ps_quoted}\n"
+        f"  Bash:       download {sh_quoted}"
+    )
+
+
 def open_in_browser(
     path: Path,
     *,
@@ -136,6 +158,9 @@ def open_in_browser(
     env = os.environ if env is None else env
     platform = sys.platform if platform is None else platform
     target = str(path.resolve())
+
+    if is_cloud_shell(env):
+        return cloud_shell_download_hint(path)
 
     if env.get("WSL_DISTRO_NAME"):
         wslview = which("wslview")

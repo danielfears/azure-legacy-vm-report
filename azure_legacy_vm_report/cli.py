@@ -57,8 +57,10 @@ from .outputs import (
     FORMAT_HTML,
     FORMAT_JSON,
     FORMAT_MARKDOWN,
+    cloud_shell_download_hint,
     default_stem,
     inside_git_repository,
+    is_cloud_shell,
     open_in_browser,
     parse_formats,
     prepare_directory,
@@ -697,7 +699,11 @@ def _emit_outputs(
     if html_files and should_open:
         warn = open_in_browser(html_files[0], env=environ)
         if warn and not args.quiet:
-            _progress(err, warn)
+            for line in warn.splitlines():
+                _progress(err, line)
+    elif html_files and is_cloud_shell(environ) and not args.quiet:
+        for line in cloud_shell_download_hint(html_files[0]).splitlines():
+            _progress(err, line)
 
     if FORMAT_CONSOLE in formats:
         tty = hasattr(out, "isatty") and out.isatty()

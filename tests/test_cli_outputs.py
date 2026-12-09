@@ -261,3 +261,58 @@ class CliAndOutputsTests(unittest.TestCase):
             self.assertIn("Update available: v2.0.0", html_out)
             self.assertIn(notice.release_url, html_out)
             self.assertIn("default-src 'none'", html_out)
+
+    def test_cloud_shell_detection_skips_browser_and_prints_download_commands(self) -> None:
+        from azure_legacy_vm_report.outputs import is_cloud_shell, open_in_browser
+
+        self.assertFalse(is_cloud_shell({}))
+        self.assertTrue(is_cloud_shell({"ACC_CLOUD": "PROD"}))
+        self.assertTrue(is_cloud_shell({"AZUREPS_HOST_ENVIRONMENT": "cloud-shell/1.0"}))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            report_file = Path(tmp) / "team's report.html"
+            report_file.write_text("<html></html>", encoding="utf-8")
+            launched = []
+
+            def fake_run(*args, **kwargs):
+                launched.append(args)
+                raise AssertionError("open_in_browser must not spawn a local browser in Cloud Shell")
+
+            hint = open_in_browser(
+                report_file,
+                env={"ACC_CLOUD": "PROD"},
+                platform="linux",
+                which=lambda _: "/usr/bin/xdg-open",
+                run=fake_run,
+            )
+            self.assertEqual(launched, [])
+            self.assertIsNotNone(hint)
+            assert hint is not None
+            self.assertIn("Export-File -Path '", hint)
+            self.assertIn("''s report.html'", hint)
+            self.assertIn("download ", hint)
+
+            # Even with --no-open, Cloud Shell runs emit the download hint on stderr (unless --quiet)
+            out_dir = Path(tmp) / "cs-out"
+            stderr = io.StringIO()
+            rc = run_cli(
+                ["--demo", "--no-open", "--out-dir", str(out_dir)],
+                stdout=io.StringIO(),
+                stderr=stderr,
+                env={"AZUREPS_HOST_ENVIRONMENT": "cloud-shell/1.0"},
+            )
+            self.assertEqual(rc, EXIT_OK)
+            err_text = stderr.getvalue()
+            self.assertIn("Export-File -Path", err_text)
+            self.assertIn("download ", err_text)
+
+            quiet_dir = Path(tmp) / "cs-quiet"
+            quiet_err = io.StringIO()
+            rc_quiet = run_cli(
+                ["--demo", "--no-open", "--quiet", "--out-dir", str(quiet_dir)],
+                stdout=io.StringIO(),
+                stderr=quiet_err,
+                env={"ACC_CLOUD": "PROD"},
+            )
+            self.assertEqual(rc_quiet, EXIT_OK)
+            self.assertEqual(quiet_err.getvalue(), "")
